@@ -25,3 +25,4 @@ language sql security definer set search_path=public as $$
       'body',case when t.secret=p_secret and now()>='2026-12-31 00:00+08' then l.body end
     ) order by l.id) from letters l where l.tree=t.id),'[]'::json))
   from trees t where t.id=p_tree $$;
+  notify pgrst, 'reload schema';
