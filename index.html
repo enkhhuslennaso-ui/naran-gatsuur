@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Наран гацуур</title>
+<meta name="claude:search" content="Гэрлийн цэгүүдээс бүтсэн эргэдэг 3D шинэ жилийн гацуур. Захидалтай бөмбөлөг өлгөж, салют буудуулна. Туйлын гэрэл, цастай шөнийн дүр төрхтэй. Holiday tree with wish letters.">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@300;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--sky:#07052b;--ink:#f3f0ff;--pink:#ff3ea5;--gold:#ffd24a;--mint:#39ffc8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--sky);color:var(--ink);font:300 14px/1.5 Unbounded,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+header,footer{position:fixed;left:0;right:0;text-align:center;padding:16px}
+header{top:env(safe-area-inset-top,0px);pointer-events:none}
+footer{bottom:0;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+h1{font-weight:800;font-size:clamp(28px,8vw,56px);margin:0;text-shadow:0 0 24px var(--pink)}
+p{margin:4px 0}
+button,input{font:inherit;border-radius:99px;border:1px solid #fff5;padding:12px 18px;background:#140f4acc;color:var(--ink);max-width:100%}
+button{cursor:pointer;margin:4px}
+.main{background:var(--pink);border:0;font-weight:800;color:#12002a}
+:focus-visible{outline:3px solid var(--mint)}
+dialog{background:#17104f;color:var(--ink);border:1px solid var(--gold);border-radius:24px;width:min(90vw,360px);overflow-wrap:anywhere}
+dialog input{width:100%;margin:6px 0}
+#o{background:none;border:0;width:min(92vw,380px);height:470px;padding:0;text-align:center;overflow:hidden}
+#o::backdrop{background:#07052be6}
+.env{position:absolute;left:10%;width:80%;height:170px;bottom:90px;perspective:600px;animation:drop .8s cubic-bezier(.2,1.6,.4,1) both}
+.env i{position:absolute;inset:0;border-radius:10px}
+.back{background:#b8246f}
+.front{background:#ff3ea5;clip-path:polygon(0 0,50% 55%,100% 0,100% 100%,0 100%);z-index:3}
+.flap{background:#ff7cc2;clip-path:polygon(0 0,100% 0,50% 60%);transform-origin:top;z-index:4;animation:flap .7s 1.1s forwards}
+.letter{position:absolute;left:6%;width:88%;top:10px;height:150px;overflow:auto;background:#fff8e6;color:#2a0b3d;border-radius:8px;padding:14px;z-index:2;animation:up 1s 1.8s cubic-bezier(.2,1.3,.4,1) forwards}
+#o button{position:absolute;bottom:14px;left:50%;transform:translateX(-50%)}
+.bit{position:absolute;left:50%;top:60%;width:9px;height:14px;opacity:0;animation:pop 1.6s 1.7s ease-out forwards}
+#big{position:fixed;top:40%;left:0;right:0;text-align:center;font-weight:800;font-size:clamp(32px,10vw,80px);text-shadow:0 0 30px var(--gold);pointer-events:none;animation:zoom 1.2s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes drop{from{transform:translateY(-500px) rotate(-200deg) scale(.1)}}
+@keyframes flap{to{transform:rotateX(180deg);z-index:1}}
+@keyframes up{to{transform:translateY(-190px);height:220px}}
+@keyframes pop{10%{opacity:1}to{opacity:0;transform:translate(var(--x),var(--y)) rotate(720deg)}}
+@keyframes zoom{from{transform:scale(0) rotate(-20deg)}}
+@media(prefers-reduced-motion:reduce){.env,.flap,.letter,#big{animation-duration:.01s;animation-delay:0s}.bit{display:none}}
+@media(max-width:600px){footer{padding-left:8px;padding-right:8px}footer button{padding:9px 12px;font-size:12px;margin:3px}footer p{font-size:11px}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Эргэдэг гэрлэн гацуур"></canvas>
+<header><h1>Наран гацуур</h1><p id="t"></p></header>
+<footer>
+<p id="m">Гацуурыг чирж эргүүл. Бөмбөлөг дээр дарж захидлыг үз.</p>
+<button class="main" id="add">Бөмбөлөг өлгөх</button><button id="boom">Салют буудуулах</button><button id="again">Дахин ургуулах</button><button id="demo">31-ний нээлтийг турших</button>
+</footer>
+<dialog id="d"><form method="dialog" id="f">
+<p id="dt"></p>
+<div id="fields"><input id="n" placeholder="Таны нэр" maxlength="24"><input id="w" placeholder="Захидал, ерөөл" maxlength="140"></div>
+<button class="main" value="ok" id="ok">Өлгөх</button><button value="no">Хаах</button>
+</form></dialog>
+<dialog id="o"></dialog>
+<div id="big" role="status" hidden></div>
+<script>
+const $=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d');
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const open=new Date(2026,11,31);
+let W,H,rot=0,v=.006,drag=null,moved=0,sparks=[],balls=[],born=null,done=false;
+const clamp=x=>Math.max(0,Math.min(1,x));
+try{balls=JSON.parse(localStorage.getItem('balls'))||[]}catch(e){}
+if(!balls.length)balls=['Ээж','Болор','Тэмүүлэн','Найз чинь','Ах'].map(n=>({n,w:'Шинэ жилийн мэнд! (жишээ захидал)',demo:1}));
+function size(){const r=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*r;c.height=H*r;g.setTransform(r,0,0,r,0,0)}
+addEventListener('resize',size);size();
+const rnd=Math.random,cols=['#39ffc8','#1fd6a0','#6cf0ff','#ff3ea5','#ffd24a'];
+const tree=Array.from({length:1300},(_,i)=>{const h=i/1300,tier=(h*6)%1;return{h,a:i*2.39996,r:(1-h)*(.55+.45*(1-tier))*(.75+rnd()*.25),c:cols[rnd()<.82?rnd()*3|0:3+(rnd()*2|0)],p:rnd()*7}});
+const snow=Array.from({length:140},()=>({x:rnd(),y:rnd(),s:rnd()*2+.5}));
+function pos(h,a,r){const th=Math.min(H*.53,W*1.25),R=th*.36,z=Math.sin(a+rot)*r,k=1+z*.25;return{x:W/2+Math.cos(a+rot)*r*R*k,y:H*.77-h*th+z*R*.18,k,z}}
+function dot(x,y,r,col,al=1){g.globalAlpha=al;g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+function burst(x,y){const col=cols[rnd()*5|0];for(let i=0;i<90;i++){const a=rnd()*7,s=rnd()*5+1;sparks.push({x,y,dx:Math.cos(a)*s,dy:Math.sin(a)*s,l:1,c:col})}}
+function ballPos(i){return pos(.08+(i*.618%1)*.78,i*2.4,(1-(.08+(i*.618%1)*.78))*.95+.04)}
+function star(x,y,r){g.globalAlpha=1;g.fillStyle='#ffd24a';g.shadowColor='#ffd24a';g.shadowBlur=30;g.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-1.571,q=i%2?r*.42:r;g.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q)}g.fill();g.shadowBlur=0}
+function ornament(q,i,e,t){const r=13*q.k*e,col=['#ff3ea5','#ffd24a','#39ffc8','#6cf0ff'][i%4];
+g.save();g.translate(q.x,q.y-r*1.6);g.rotate(Math.sin(t*2+i)*.18);g.translate(0,r*1.6);g.globalAlpha=1;
+g.strokeStyle='#ffd24a';g.lineWidth=1.5;g.beginPath();g.moveTo(0,-r*1.8);g.lineTo(0,-r);g.stroke();g.shadowColor=col;g.shadowBlur=18;
+if(i%3===1){g.fillStyle='#fff6df';g.fillRect(-r*1.2,-r*.8,r*2.4,r*1.6);g.shadowBlur=0;g.strokeStyle='#c9356f';g.beginPath();g.moveTo(-r*1.2,-r*.8);g.lineTo(0,r*.15);g.lineTo(r*1.2,-r*.8);g.stroke();dot(0,r*.15,r*.25,'#ff3ea5')}
+else if(i%3===2){g.fillStyle=col;g.fillRect(-r,-r*.8,r*2,r*1.8);g.shadowBlur=0;g.fillStyle='#fff';g.fillRect(-r*.15,-r*.8,r*.3,r*1.8);g.fillRect(-r,-r*.05,r*2,r*.3);dot(-r*.3,-r,r*.3,'#fff');dot(r*.3,-r,r*.3,'#fff')}
+else{const f=g.createRadialGradient(-r*.4,-r*.4,1,0,0,r);f.addColorStop(0,'#fff');f.addColorStop(.35,col);f.addColorStop(1,'#3a0a55');g.fillStyle=f;g.beginPath();g.arc(0,0,r,0,7);g.fill()}
+g.restore()}
+function poly(col,pts){g.fillStyle=col;g.beginPath();pts.forEach(p=>g.lineTo(p[0],p[1]));g.fill()}
+function scene(t){
+let f=g.createLinearGradient(0,0,0,H*.7);f.addColorStop(0,'#030218');f.addColorStop(1,'#2b2a6b');g.globalAlpha=1;g.fillStyle=f;g.fillRect(0,0,W,H);
+for(let i=0;i<120;i++)dot(i*137.5%W,i*71.3%(H*.55),i%7?.8:1.6,'#fff',.4+.4*Math.sin(t*2+i));
+g.shadowColor='#fff2c4';g.shadowBlur=50;dot(W*.82,H*.2,Math.min(W,H)*.05,'#fff2c4');g.shadowBlur=0;g.globalAlpha=1;
+[['#3a3f7d',.56,.14],['#252a5c',.62,.1]].forEach(([col,y,a],j)=>{const pts=[[0,H]];for(let i=0;i<=8;i++)pts.push([W*i/8,H*(y-a*Math.abs(Math.sin(i*2.1+j*1.7)))]);pts.push([W,H]);poly(col,pts)});
+f=g.createLinearGradient(0,H*.66,0,H);f.addColorStop(0,'#aebbe8');f.addColorStop(1,'#343b72');g.fillStyle=f;g.beginPath();g.moveTo(0,H);g.lineTo(0,H*.69);g.quadraticCurveTo(W*.5,H*.63,W,H*.7);g.lineTo(W,H);g.fill();
+for(let i=0;i<22;i++){const x=W*(i<11?i*.025:1-(i-11)*.025),y=H*(.685+(i*7%5)*.006),h=H*(.05+(i*13%7)*.008);for(let k=0;k<3;k++){const b=y-h*k*.25,w=h*(.3-k*.06);poly('#0c1a38',[[x-w,b],[x,b-h*.55],[x+w,b]])}}
+const s=Math.min(W*.09,H*.075),x=W*.15,y=H*.76;
+poly('#e9e4da',[[x-s,y],[x-s,y-s*.6],[x+s,y-s*.6],[x+s,y]]);poly('#cfc8bc',[[x-s*1.08,y-s*.58],[x,y-s*1.15],[x+s*1.08,y-s*.58]]);
+g.fillStyle='#c4532d';g.fillRect(x-s*.2,y-s*.52,s*.4,s*.52);g.fillRect(x-s,y-s*.45,s*2,s*.07);
+g.shadowColor='#ffb347';g.shadowBlur=25;dot(x,y-s*.85,s*.13,'#ffd27a');g.shadowBlur=0;
+for(let i=0;i<6;i++){const u=(t*.12+i/6)%1;dot(x+s*.45+u*s+Math.sin(u*6)*5,y-s-u*s*2,s*.08+u*s*.22,'#dfe4ff',(1-u)*.35)}
+g.globalAlpha=1;f=g.createRadialGradient(0,0,0,0,0,1);f.addColorStop(0,'#ffd98a99');f.addColorStop(1,'#ffd98a00');
+g.save();g.translate(W/2,H*.775);g.scale(Math.min(W*.48,H*.4),H*.07);g.fillStyle=f;g.beginPath();g.arc(0,0,1,0,7);g.fill();g.restore();
+[-.2,-.12,.11,.19].forEach((d,i)=>{const r=Math.min(W,H)*(.028+i%2*.008),a=W/2+d*Math.min(W,H),b=H*.785+i%2*6;g.fillStyle=cols[[3,4,2,0][i]];g.fillRect(a-r,b-r*1.4,r*2,r*1.4);g.fillStyle='#fff';g.fillRect(a-r*.15,b-r*1.4,r*.3,r*1.4);g.fillRect(a-r,b-r*1.4,r*2,r*.25)})}
+function draw(ms){
+const t=still?0:ms/1000;
+g.globalCompositeOperation='source-over';scene(t);
+g.globalCompositeOperation='lighter';
+['#0b8f7a','#5b1fb8','#a3155f'].forEach((col,j)=>{g.strokeStyle=col;g.lineWidth=46;g.globalAlpha=.13;g.beginPath();for(let x=-40;x<W+60;x+=30)g.lineTo(x,H*(.2+j*.09)+Math.sin(x/170+t*.5+j*2)*50);g.stroke()});
+snow.forEach(s=>{if(!still){s.y=(s.y+s.s*.0006)%1}dot(s.x*W+Math.sin(t+s.s*9)*8,s.y*H,s.s,'#fff',.5)});
+if(!drag&&!still)rot+=v;
+if(born===null)born=ms;const age=still?99:(ms-born)/1000;
+for(const p of tree){const e=clamp((age-p.h*2.4)/1.4),k=1-(1-e)**3;if(!e)continue;
+const q=pos(p.h*k,p.a+(1-k)*9,p.r+(1-k)*(1.6+p.p*.15)),al=.45+.4*Math.sin(t*2.5+p.p)+q.z*.15;dot(q.x,q.y,1.7*q.k,p.c,Math.max(.12,al));if(p.p<.5)dot(q.x,q.y,7*q.k,p.c,.1)}
+for(let j=0;j<3;j++){g.strokeStyle=cols[j+2];g.lineWidth=2;g.globalAlpha=.45-((t*.5+j/3)%1)*.4;g.beginPath();const w=Math.min(H*.53,W*1.25)*(.2+((t*.5+j/3)%1)*.28);g.ellipse(W/2,H*.77,w,w*.2,0,0,7);g.stroke()}
+for(let j=0;j<2;j++)for(let i=0;i<170;i++){const h=i/170;if(age<1.5+h*2.4)break;const q=pos(h*.96,h*20-t*1.4+j*3.14,(1-h)*1.03+.04);dot(q.x,q.y,(1.5+((i+t*30|0)%14<3?2.5:0))*q.k,j?'#ff3ea5':'#ffd24a',.6+q.z*.3)}
+const u=(t%4)/.9;if(!still&&u<1){const x=W*(1.1-u*.9),y=H*(.08+u*.3);for(let i=0;i<14;i++)dot(x+i*9,y-i*3.3,3-i*.2,'#fff',(1-i/14)*(1-u*.5))}
+const top=pos(1,0,0),sk=clamp((age-3.6)/.6);if(sk)star(top.x,top.y-8,(18+Math.sin(t*3)*2)*(sk+Math.sin(sk*Math.PI)));
+if(sk&&!done){done=true;if(!still){burst(top.x,top.y);burst(W*.2,H*.3);burst(W*.8,H*.3)}}
+g.globalCompositeOperation='source-over';
+balls.map((b,i)=>({b,i,q:ballPos(i)})).sort((m,n)=>m.q.z-n.q.z).forEach(({b,i,q})=>{const e=clamp((age-3.8-i*.25)/.5);b.q=e?q:null;if(e)ornament(q,i,e+Math.sin(e*Math.PI)*.5,t)});
+sparks=sparks.filter(s=>(s.l-=.014)>0);
+for(const s of sparks){s.x+=s.dx;s.y+=s.dy;s.dy+=.05;s.dx*=.98;dot(s.x,s.y,2.2,s.c,s.l)}
+requestAnimationFrame(draw)}
+requestAnimationFrame(draw);
+function tick(){let s=(open-Date.now())/1000|0;$('t').textContent=s>0?`Захидал нээгдэхэд ${s/86400|0} өдөр ${s/3600%24|0} цаг ${s/60%60|0} мин ${s%60} сек`:'Захидлууд нээгдлээ. Шинэ жилийн мэнд!'}
+tick();setInterval(tick,1000);
+c.onpointerdown=e=>{drag=e.clientX;moved=0;c.setPointerCapture(e.pointerId)};
+c.onpointermove=e=>{if(drag===null)return;const d=e.clientX-drag;rot-=d*.008;moved+=Math.abs(d);drag=e.clientX};
+c.onpointercancel=()=>drag=null;
+c.onpointerup=e=>{drag=null;if(moved>8)return;const b=[...balls].reverse().find(b=>b.q&&Math.hypot(b.q.x-e.clientX,b.q.y-e.clientY)<24);
+if(!b)return burst(e.clientX,e.clientY);
+if(Date.now()<open)return show(b.n+'-н захидал 12/31-нд нээгдэнэ.',false);
+unwrap(b.n,b.w)};
+function unwrap(n,w){const o=$('o');
+o.innerHTML='<div class="env"><i class="back"></i><div class="letter"><b></b><p></p></div><i class="front"></i><i class="flap"></i></div><form method="dialog"><button class="main">Хаах</button></form>';
+o.querySelector('b').textContent=n;o.querySelector('.letter p').textContent=w;
+for(let i=0;i<60;i++){const e=document.createElement('span');e.className='bit';e.style.cssText=`background:${cols[i%5]};--x:${(rnd()-.5)*360|0}px;--y:${(rnd()-.7)*420|0}px`;o.append(e)}
+o.showModal()}
+let timers=[];
+function finale(test){timers.forEach(clearTimeout);born=null;done=false;v=.05;const b=$('big');
+const later=(f,ms)=>timers.push(setTimeout(f,ms));
+['3','2','1','Шинэ жилийн мэнд!'].forEach((x,i)=>later(()=>{b.hidden=true;b.offsetWidth;b.textContent=x;b.hidden=false},i*1000));
+for(let i=0;i<36;i++)later(()=>burst(rnd()*W,H*(.08+rnd()*.5)),3000+i*170);
+later(()=>{b.hidden=true;v=.006;if(test)unwrap('Жишээ захидал','Шинэ жилд чинь аз жаргал, эрүүл энхийг хүсье!')},9500)}
+$('demo').onclick=()=>finale(true);
+if(Date.now()>=open)finale(false);else{const w=setInterval(()=>{if(Date.now()>=open){clearInterval(w);finale(false)}},500)}
+function show(text,form){$('dt').textContent=text;$('fields').hidden=$('ok').hidden=!form;$('d').returnValue='';$('d').showModal()}
+$('add').onclick=()=>{$('n').value=$('w').value='';show('Бөмбөлөгтөө захидал хийгээрэй',true)};
+$('f').onsubmit=e=>{if(e.submitter.value!=='ok')return;const n=$('n').value.trim(),w=$('w').value.trim();
+if(!n||!w){e.preventDefault();$('dt').textContent='Нэр, захидал хоёроо бөглөнө үү.';return}
+balls.push({n,w});try{localStorage.setItem('balls',JSON.stringify(balls.filter(b=>!b.demo).map(({n,w})=>({n,w}))))}catch(x){}
+burst(W/2,H*.4);$('m').textContent=`Өлгөлөө. Гацуур дээр ${balls.length} бөмбөлөг байна.`};
+$('again').onclick=()=>{born=null;done=false};
+$('boom').onclick=()=>{for(let i=0;i<5;i++)setTimeout(()=>burst(rnd()*W,H*(.15+rnd()*.4)),i*220)};
+// --- Supabase: өөрийн хоёр утгаа энд тавина ---
+const SB='https://jysmytetybcyqkaelpiw.supabase.co',KEY='PUBLISHABLE_KEY';
+const tid=new URLSearchParams(location.search).get('t'),key=location.hash.slice(3)||null;
+let mine=false;
+async function rpc(fn,body){
+const r=await fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+if(!r.ok)throw Error(r.status);
+const x=await r.text();return x?JSON.parse(x):null}
+async function load(){
+try{const d=await rpc('get_tree',{p_tree:tid,p_secret:key});
+if(!d)return $('m').textContent='Гацуур олдсонгүй.';
+mine=d.mine;balls=d.letters.map(l=>({n:l.name||'Нууц',w:l.body}));
+document.querySelector('h1').textContent=d.owner+'-ийн гацуур';
+const link=location.origin+location.pathname+'?t='+tid;
+$('m').textContent=mine?'Энд дарж найзуудад өгөх линкээ хуул. Энэ хуудасны хаягийг хадгалаарай!':'Захидлаа өлгөөрэй.';
+if(mine)$('m').onclick=()=>navigator.clipboard.writeText(link).then(()=>$('m').textContent='Линк хуулагдлаа.');
+}catch(e){$('m').textContent='Холбогдож чадсангүй. Дахин ачаална уу.'}}
+if(tid)load();else{balls=[];$('add').textContent='Гацуураа үүсгэх'}
+$('add').onclick=async()=>{
+if(tid){$('n').value=$('w').value='';return show('Захидал үлдээх',true)}
+const name=(prompt('Таны нэр?')||'').trim().slice(0,24);
+if(!name)return;
+try{const d=await rpc('new_tree',{p_owner:name});location.assign(location.pathname+'?t='+d.id+'#k='+d.secret)}
+catch(e){$('m').textContent='Үүсгэж чадсангүй. Дахин оролдоно уу.'}};
+$('f').onsubmit=async e=>{
+if(e.submitter.value!=='ok')return;
+e.preventDefault();
+const n=$('n').value.trim(),w=$('w').value.trim();
+if(!n||!w)return $('dt').textContent='Нэр, захидал хоёроо бөглөнө үү.';
+$('ok').disabled=true;
+try{await rpc('add_letter',{p_tree:tid,p_name:n,p_body:w});$('d').close();burst(W/2,H*.4);await load()}
+catch(x){$('dt').textContent='Илгээж чадсангүй. Дахин оролдоно уу.'}
+$('ok').disabled=false};
+c.onpointerup=e=>{
+drag=null;if(moved>8)return;
+const b=[...balls].reverse().find(b=>b.q&&Math.hypot(b.q.x-e.clientX,b.q.y-e.clientY)<24);
+if(!b)return burst(e.clientX,e.clientY);
+if(!mine)return show('Зөвхөн гацуурын эзэн уншина.',false);
+if(!b.w)return show(b.n+'-н захидал 12/31-нд нээгдэнэ. Дараа нь хуудсаа дахин ачаална уу.',false);
+unwrap(b.n,b.w)};
+</script>
+</body>
+</html>
