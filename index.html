@@ -150,7 +150,7 @@ burst(W/2,H*.4);$('m').textContent=`Өлгөлөө. Гацуур дээр ${ball
 $('again').onclick=()=>{born=null;done=false};
 $('boom').onclick=()=>{for(let i=0;i<5;i++)setTimeout(()=>burst(rnd()*W,H*(.15+rnd()*.4)),i*220)};
 // --- Supabase: өөрийн хоёр утгаа энд тавина ---
-const SB='https://jysmytetybcyqkaelpiw.supabase.co',KEY='PUBLISHABLE_KEY';
+const SB='https://jysmytetybcyqkaelpiw.supabase.co',KEY='sb_publishable_pIyXRDoG7STPW8zJlCckXA_b0DmgcEv';
 const tid=new URLSearchParams(location.search).get('t'),key=location.hash.slice(3)||null;
 let mine=false;
 async function rpc(fn,body){
@@ -167,20 +167,22 @@ $('m').textContent=mine?'Энд дарж найзуудад өгөх линкэ�
 if(mine)$('m').onclick=()=>navigator.clipboard.writeText(link).then(()=>$('m').textContent='Линк хуулагдлаа.');
 }catch(e){$('m').textContent='Холбогдож чадсангүй. Дахин ачаална уу.'}}
 if(tid)load();else{balls=[];$('add').textContent='Гацуураа үүсгэх'}
-$('add').onclick=async()=>{
-if(tid){$('n').value=$('w').value='';return show('Захидал үлдээх',true)}
-const name=(prompt('Таны нэр?')||'').trim().slice(0,24);
-if(!name)return;
-try{const d=await rpc('new_tree',{p_owner:name});location.assign(location.pathname+'?t='+d.id+'#k='+d.secret)}
-catch(e){$('m').textContent='Үүсгэж чадсангүй. Дахин оролдоно уу.'}};
+$('add').onclick=()=>{
+$('n').value=$('w').value='';
+show(tid?'Захидал үлдээх':'Нэрээ бичээд гацуураа үүсгэ',true);
+$('w').hidden=!tid;
+$('ok').textContent=tid?'Өлгөх':'Үүсгэх'};
 $('f').onsubmit=async e=>{
 if(e.submitter.value!=='ok')return;
 e.preventDefault();
 const n=$('n').value.trim(),w=$('w').value.trim();
-if(!n||!w)return $('dt').textContent='Нэр, захидал хоёроо бөглөнө үү.';
-$('ok').disabled=true;
-try{await rpc('add_letter',{p_tree:tid,p_name:n,p_body:w});$('d').close();burst(W/2,H*.4);await load()}
-catch(x){$('dt').textContent='Илгээж чадсангүй. Дахин оролдоно уу.'}
+if(!n||(tid&&!w))return $('dt').textContent='Талбараа бөглөнө үү.';
+if(KEY==='PUBLISHABLE_KEY')return $('dt').textContent='Кодонд publishable түлхүүрээ тавиагүй байна.';
+$('ok').disabled=true;$('dt').textContent='Түр хүлээнэ үү...';
+try{
+if(tid){await rpc('add_letter',{p_tree:tid,p_name:n,p_body:w});$('d').close();burst(W/2,H*.4);await load()}
+else{const d=await rpc('new_tree',{p_owner:n});location.assign(location.pathname+'?t='+d.id+'#k='+d.secret)}
+}catch(x){$('dt').textContent='Алдаа: '+x.message}
 $('ok').disabled=false};
 c.onpointerup=e=>{
 drag=null;if(moved>8)return;
